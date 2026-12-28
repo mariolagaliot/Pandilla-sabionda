@@ -1,0 +1,22 @@
+{
+ "name": "La Pandilla Sabionda",
+ "short_name": "La Pandilla",
+ "lang": "es",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f3f1ed",
+ "theme_color": "#241f2b",
+ "icons": [
+  {
+   "src": "icono.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icono192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  }
+ ]
+}
