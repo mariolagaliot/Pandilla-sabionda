@@ -107,8 +107,19 @@ let DB=[],IX=[];
 const GT=18,FB=1e5;let FO=load('fotos',[]),FT=[],FC={};const saveFO=()=>{try{localStorage.setItem('feria2-fotos',JSON.stringify(FO));return 1}catch{return 0}};
 const gente=()=>{const o=FO.filter(f=>f.n.trim()&&f.ph).map(f=>({n:f.n.trim().slice(0,24),ph:f.ph}));for(const q of T.pl)if(q.ph&&q.n.trim()&&!o.some(x=>x.n===q.n.trim()))o.push({n:q.n.trim(),ph:q.ph});return o},nomG=()=>[...new Set(gente().map(f=>f.n))];
 const qof=()=>G.q>=FB?[GT,2,0,'¿Quién sale en la foto?',G.fq.o,1,{f:G.q-FB}]:DB[G.q];
-const choose=(ci,lv,used,r=Math.random,one)=>{if(ci===GT){if(one)return null;const a=FT.map((_,i)=>FB+i).filter(i=>!used.has(i));return a.length?any(a):null}const ok=i=>!used.has(i)&&(!one||DB[i][5]===1),h=r===Math.random?hist:new Set(),al0=IX[ci].filter(ok),al1=one?al0.filter(i=>DB[i][6]==null):al0,all=al1.length?al1:al0;let p=lv?all.filter(i=>DB[i][1]===lv):all;if(!p.length)p=all;if(!p.length)return null;const f=p.filter(i=>!h.has(i));if(f.length>3)p=f;const k=any([...new Set(p.map(i=>DB[i][2]))],r);return any(p.filter(i=>DB[i][2]===k),r)};
-let hist=new Set(load('hist',[]));const seen=i=>{if(i>=FB)return;hist.delete(i);hist.add(i);if(hist.size>4500)hist=new Set([...hist].slice(-4000));save('hist',[...hist])};
+// Preguntas sin repetir ni parecerse. De cada una se saca su tema y su respuesta: si ya han salido en la partida, se busca otra
+const DBV=3;let KX=null;const llano=t=>' '+String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9ñ]+/g,' ').trim().replace(/^(?:el|la|los|las|un|una|de|del) /,'')+' ';
+const claves=()=>{const g=new Map();DB.forEach((q,i)=>{const k=q[2];(g.get(k)||g.set(k,[]).get(k)).push(i)});const tema=[];for(const l of g.values()){const x=l.map(i=>DB[i][3]),a=x.reduce((m,t)=>t<m?t:m),b=x.reduce((m,t)=>t>m?t:m);let n=0;while(n<a.length&&a[n]===b[n])n++;n=a.lastIndexOf(' ',n)+1;const z=t=>[...t].reverse().join(''),y=x.map(z),c=y.reduce((m,t)=>t<m?t:m),d=y.reduce((m,t)=>t>m?t:m);let e=0;while(e<c.length&&c[e]===d[e])e++;l.forEach((i,k)=>tema[i]=a===b?'':x[k].slice(n,Math.max(n,x[k].length-e)))}
+  const cu=new Map(),K=DB.map((q,i)=>{const k=[llano(tema[i]),...q[4].slice(0,q[5]).map(llano)];return k});K.forEach(k=>new Set(k).forEach(x=>cu.set(x,(cu.get(x)||0)+1)));
+  KX=DB.map((q,i)=>({k:K[i].filter(x=>x.length>5&&cu.get(x)<=14&&!/^ [\d ]+$/.test(x)),r:K[i][1],t:llano(q[3])+'|'+q[4].slice(0,q[5]).map(llano).join('|')}))};
+const parecido=(i,us)=>{const a=KX[i],q=DB[i];let n=0;us.forEach((u,j)=>{if(!KX[u])return;const b=KX[u],h=us.length-j;if(a.k.some(x=>b.t.includes(x))||b.k.some(x=>a.t.includes(x)))n+=20;if(DB[u][2]===q[2]&&q[0]!==17)n+=h<6?4:h<25?1:0;if(h<7&&a.r===b.r&&a.r.length>3)n+=5});return n};
+const choose=(ci,lv,used,r=Math.random,one)=>{if(ci===GT){if(one)return null;const a=FT.map((_,i)=>FB+i).filter(i=>!used.has(i));return a.length?any(a):null}
+  const h=r===Math.random?hist:new Set(),al0=IX[ci].filter(i=>!used.has(i)&&(!one||DB[i][5]===1)),al1=one?al0.filter(i=>DB[i][6]==null):al0,all=al1.length?al1:al0;
+  // Media: nivel 2. Difícil: mitad nivel 3 y mitad nivel 2, sin datos rebuscados. En «Adivina quién», Media lleva también los más conocidos
+  const n=lv===3&&r()<.5?2:lv;let p=n?all.filter(i=>DB[i][1]===n||(ci===17&&n===2&&DB[i][1]===1)):all;if(p.length<4)p=all;if(!p.length)return null;const f=p.filter(i=>!h.has(i));if(f.length>3)p=f;
+  if(!KX)claves();const us=[...used].slice(-120);if(us.length){const pt=p.map(i=>parecido(i,us)),m=Math.min(...pt);p=p.filter((_,x)=>pt[x]===m)}
+  const k=any([...new Set(p.map(i=>DB[i][2]))],r);return any(p.filter(i=>DB[i][2]===k),r)};
+let hist=new Set(load('hist3',[]));const seen=i=>{if(i>=FB)return;hist.delete(i);hist.add(i);if(hist.size>4500)hist=new Set([...hist].slice(-4000));save('hist3',[...hist])};
 
 // ---------- Estado ----------
 const blank=(f)=>({n:'',f,l:2,m:'',ph:''});
@@ -173,7 +184,7 @@ const distin=()=>{const u=new Set();for(const p of G.pl){if(u.has(p.f)){const l=
 const start=()=>{const uno=O.mode==='r',rem=(L?.host?joined():[]).filter(p=>!uno||p.i===0),pl=[...(uno?T.pl.slice(0,1):T.pl).map((p,i)=>({...p,c:cid,i})),...rem].slice(0,10);
   if(pl.length<2&&!uno){err='Hacen falta al menos dos jugadores.';draw();return}if(O.cats.length!==6){err='Elige seis categorías para esta partida.';draw();return}
   FT=gente();if(O.cats.includes(GT)&&nomG().length<4){err='Para jugar con Nuestra gente hacen falta fotos de al menos cuatro personas, con su nombre.';draw();return}
-  G={mode:O.mode,goal:uno?10:O.goal,sl:uno?O.solo:0,lv:O.lv,cats:[...O.cats].sort((a,b)=>a-b),...mkB(O.cats),live:L?L.code:'',pl:pl.map(p=>({n:(p.n||'').trim().slice(0,14)||FG[p.f][0],f:p.f,l:p.l,m:(p.m||'').slice(0,90),c:p.c,i:p.i,ph:p.ph||'',p:CEN,s:[],j:p.k??O.k,b:0})),t:0,r:0,sq:Date.now()%1e6,used:[],end:-1,out:[]};distin();
+  G={mode:O.mode,goal:uno?10:O.goal,sl:uno?O.solo:0,db:DBV,lv:O.lv,cats:[...O.cats].sort((a,b)=>a-b),...mkB(O.cats),live:L?L.code:'',pl:pl.map(p=>({n:(p.n||'').trim().slice(0,14)||FG[p.f][0],f:p.f,l:p.l,m:(p.m||'').slice(0,90),c:p.c,i:p.i,ph:p.ph||'',p:CEN,s:[],j:p.k??O.k,b:0})),t:0,r:0,sq:Date.now()%1e6,used:[],end:-1,out:[]};distin();
   if(G.mode==='r')fastQ();else turn();S='game';ui={sel:[],buz:null,open:-1,pz:new Set(),q0:Date.now()};sync();scrollTo(0,0);photos()};
 
 // ---------- A distancia ----------
@@ -197,6 +208,7 @@ const link=async(code,host)=>{let r;if(WEB){await fbn();r=await window.SALA(code
       if(L.host){if(x.j&&!x.h&&L.ko[c]!==(x.e||0)){L.es.set(c,x.e||0);const s=JSON.stringify(x.j);if(JSON.stringify(L.g.get(c))!==s){L.g.set(c,x.j);ch1=true;if(G?.live===code&&S==='game'&&!G.pl.some(q=>q.c===c)&&G.pl.length<10){G.pl.push(...clean(c,x.j).slice(0,G.mode==='r'?1:4).map(q=>({...q,n:q.n||FG[q.f][0],ph:'',p:CEN,s:[],j:O.k,b:0})).slice(0,10-G.pl.length));distin();sync()}}}
         if(G?.live===code&&Array.isArray(x.a))for(const a of x.a)if(a&&a.k>(L.seen[c]||0)){L.seen[c]=a.k;if(E[a.t]&&!['land','skip'].includes(a.t)&&a.q===G.sq&&G.pl[a.pi]?.c===c&&(G.mode==='r'&&!['pre','fin','finx'].includes(G.ph)?a.t!=='next':(a.t==='next'&&G.mode!=='r')||a.pi===G.t)&&E[a.t](a.x,a.pi))sync()}}
       else if(x.h&&((L.e&&x.ko?.[cid]===L.e)||(L.in&&S==='game'&&G?.live===code&&x.g?.live!==undefined&&G.pl.some(q=>q.c===cid)&&Array.isArray(x.g.pl)&&!x.g.pl.some(q=>q.c===cid)&&x.g.v!==L.gv))){leave();G=null;try{history.replaceState(null,'','#inicio')}catch{}go('home');err='Te han sacado de la partida. Si ha sido un error, vuelve a entrar con el código.';draw();return}
+      else if(x.h&&x.g?.live!==undefined&&x.g.db!==DBV){leave();go('home');err='Tu móvil tiene una versión distinta del juego. Recarga la página y vuelve a entrar.';draw();return}
       else if(x.h&&x.g&&x.g.v!==L.gv&&(L.in||x.g.pl?.some(q=>q.c===cid))){if(!L.in){L.in=1;if(WEB){L.e=Date.now();L.room.presence({j:meJ(),e:L.e}).catch(()=>{});photos(T.me)}}L.gv=x.g.v;const first=!G||G.live!==code;G={...x.g,live:code};dl=Date.now()+(G.rem||0);ab=Date.now()+(G.ra||0);if(first||S==='wait')S='game';draw()}}
     if(L.host&&ch.left.length&&S==='setup'){const on=new Set(ch.peers.map(p=>p.presence?.c));for(const c of L.g.keys())if(!on.has(c)){L.g.delete(c);ch1=true}}
     if(L.host&&ch.joined.length)photos();
@@ -370,7 +382,7 @@ const tick=()=>{pzT();const w=$('bar'),now=Date.now();
   if(S==='room'&&R){const e=now+adj-R.start,i=Math.floor(e/SLOT),r=e-i*SLOT,k=e<0?'w':i>=R.qs.length?'end':i+'.'+(r<INTRO?0:r<INTRO+ANS?1:2);if(k!==rk){rk=k;draw()}
     const c=$('cd');if(c){const s=Math.ceil(-e/1000);c.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}const b=$('bar');if(b)b.style.width=Math.max(0,100-(r-INTRO)/ANS*100)+'%'}};
 // ---------- Arranque ----------
-const boot=async()=>{const r=await fetch('preguntas.json');if(!r.ok)throw 0;DB=await r.json();IX=CATS.map((_,c)=>DB.map((_,i)=>i).filter(i=>DB[i][0]===c));if(G&&!(G.pl&&G.used&&G.tn?.length===6&&G.ord?.length===62&&G.cats.length===6))G=null;
+const boot=async()=>{const r=await fetch('preguntas.json?v='+DBV);if(!r.ok)throw 0;DB=await r.json();IX=CATS.map((_,c)=>DB.map((_,i)=>i).filter(i=>DB[i][0]===c));if(G&&!(G.db===DBV&&G.pl&&G.used&&G.tn?.length===6&&G.ord?.length===62&&G.cats.length===6))G=null;
   const h=()=>{const q=/^#casa-([A-Za-z0-9]{5})$/.exec(location.hash);if(q&&!L&&S==='home'){ui.code=q[1].toUpperCase();ui.busy=0;go('wait');return 1}const m=/^#sala-([A-Za-z0-9]{8})$/.exec(location.hash);if(m&&R?.code!==m[1]&&dec(m[1])){enter(m[1]);return 1}};if(!h())draw();addEventListener('hashchange',h);setInterval(tick,100);addEventListener('resize',()=>{if(gira()&&['home','setup','game'].includes(S)&&!document.activeElement?.matches('input'))draw()})};
 boot().catch(()=>{$('ld').textContent='No se han podido cargar las preguntas. Recarga la página.'});
 }
